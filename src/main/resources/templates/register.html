@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html th:replace="~{layout :: html(
+    ~{::title},
+    ~{},
+    ~{::content},
+    ~{}
+)}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Sign Up</title>
+</head>
+<body>
+    <div th:fragment="content" class="row justify-content-center">
+        <div class="col-md-6 col-lg-5">
+            <div class="card shadow-sm border-0 mt-4 fade-in">
+                <div class="card-body p-5">
+                    <div class="text-center mb-4">
+                        <h2 class="fw-bold">Create an Account</h2>
+                        <p class="text-muted">Start managing your finances today</p>
+                    </div>
+
+                    <div th:if="${error}" class="alert alert-danger rounded-3" th:text="${error}">
+                        Error message
+                    </div>
+
+                    <form th:action="@{/register}" th:object="${user}" method="post">
+                        <div class="mb-3">
+                            <label for="username" class="form-label fw-medium">Username</label>
+                            <input type="text" class="form-control" th:classappend="${#fields.hasErrors('username')} ? 'is-invalid' : ''" 
+                                   id="username" th:field="*{username}" placeholder="Choose a username">
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('username')}" th:errors="*{username}"></div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="email" class="form-label fw-medium">Email address</label>
+                            <input type="email" class="form-control" th:classappend="${#fields.hasErrors('email')} ? 'is-invalid' : ''" 
+                                   id="email" th:field="*{email}" placeholder="name@example.com">
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
+                        </div>
+                        <div class="mb-4">
+                            <label for="password" class="form-label fw-medium">Password</label>
+                            <input type="password" class="form-control" th:classappend="${#fields.hasErrors('password')} ? 'is-invalid' : ''" 
+                                   id="password" th:field="*{password}" placeholder="Create a password">
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></div>
+                            <div class="form-text">Must be at least 6 characters long.</div>
+                        </div>
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg">Create Account</button>
+                        </div>
+                    </form>
+                    
+                    <div class="text-center mt-4">
+                        <p class="text-muted">Already have an account? <a th:href="@{/login}" class="text-decoration-none fw-medium">Login</a></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

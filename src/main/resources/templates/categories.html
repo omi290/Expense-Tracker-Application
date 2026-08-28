@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html th:replace="~{layout :: html(
+    ~{::title},
+    ~{},
+    ~{::content},
+    ~{::scripts}
+)}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Categories</title>
+</head>
+<body>
+    <div th:fragment="content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 class="fw-bold mb-0">Categories</h2>
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#categoryModal" onclick="resetForm()">
+                <i class="fa-solid fa-plus me-1"></i> Add Category
+            </button>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="px-4 py-3">Name</th>
+                                <th class="py-3">Type</th>
+                                <th class="py-3">Status</th>
+                                <th class="px-4 py-3 text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="cat : ${categories}">
+                                <td class="px-4 align-middle fw-medium" th:text="${cat.name}">Name</td>
+                                <td class="align-middle">
+                                    <span th:if="${cat.type.name() == 'INCOME'}" class="badge badge-income">Income</span>
+                                    <span th:if="${cat.type.name() == 'EXPENSE'}" class="badge badge-expense">Expense</span>
+                                </td>
+                                <td class="align-middle">
+                                    <span th:if="${cat.default}" class="badge bg-secondary">System Default</span>
+                                    <span th:if="${!cat.default}" class="badge bg-info">Custom</span>
+                                </td>
+                                <td class="px-4 align-middle text-end">
+                                    <button class="btn btn-sm btn-outline-secondary me-1" th:disabled="${cat.default}" th:attr="onclick=${!cat.default ? 'editCategory(''' + cat.id + ''', ''' + cat.name + ''', ''' + cat.type + ''')' : ''}"><i class="fa-solid fa-pen"></i></button>
+                                    <button class="btn btn-sm btn-outline-danger" th:disabled="${cat.default}" th:attr="onclick=${!cat.default ? 'deleteCategory(''' + cat.id + ''')' : ''}"><i class="fa-solid fa-trash"></i></button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Category Modal -->
+        <div class="modal fade" id="categoryModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content border-0 shadow">
+                    <div class="modal-header border-bottom-0 pb-0 pt-4 px-4">
+                        <h5 class="modal-title fw-bold" id="modalTitle">Add Category</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <form id="categoryForm">
+                            <input type="hidden" id="catId" value="">
+                            
+                            <div class="mb-3">
+                                <label for="name" class="form-label fw-medium">Category Name</label>
+                                <input type="text" class="form-control" id="name" required>
+                            </div>
+                            
+                            <div class="mb-4">
+                                <label class="form-label fw-medium">Type</label>
+                                <select class="form-select" id="type" required>
+                                    <option value="EXPENSE">Expense</option>
+                                    <option value="INCOME">Income</option>
+                                </select>
+                            </div>
+                            
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-primary">Save Category</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <th:block th:fragment="scripts">
+        <script>
+            const modal = new bootstrap.Modal(document.getElementById('categoryModal'));
+            
+            function resetForm() {
+                document.getElementById('categoryForm').reset();
+                document.getElementById('catId').value = '';
+                document.getElementById('modalTitle').textContent = 'Add Category';
+            }
+            
+            function editCategory(id, name, type) {
+                document.getElementById('catId').value = id;
+                document.getElementById('name').value = name;
+                document.getElementById('type').value = type;
+                document.getElementById('modalTitle').textContent = 'Edit Category';
+                modal.show();
+            }
+            
+            async function deleteCategory(id) {
+                if (confirm('Are you sure you want to delete this category? Ensure no transactions are linked to it.')) {
+                    try {
+                        await api.delete(`/api/categories/${id}`);
+                        window.location.reload();
+                    } catch (error) {
+                        showToast('Failed to delete category', 'error');
+                    }
+                }
+            }
+            
+            document.getElementById('categoryForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                
+                const catData = {
+                    name: document.getElementById('name').value,
+                    type: document.getElementById('type').value
+                };
+                
+                const id = document.getElementById('catId').value;
+                
+                try {
+                    if (id) {
+                        await api.put(`/api/categories/${id}`, catData);
+                    } else {
+                        await api.post('/api/categories', catData);
+                    }
+                    modal.hide();
+                    window.location.reload();
+                } catch (error) {
+                    showToast('Failed to save category', 'error');
+                }
+            });
+        </script>
+    </th:block>
+</body>
+</html>

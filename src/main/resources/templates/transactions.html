@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html th:replace="~{layout :: html(
+    ~{::title},
+    ~{},
+    ~{::content},
+    ~{::scripts}
+)}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Transactions</title>
+</head>
+<body>
+    <div th:fragment="content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 class="fw-bold mb-0">Transactions</h2>
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#transactionModal" onclick="resetForm()">
+                <i class="fa-solid fa-plus me-1"></i> Add Transaction
+            </button>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="px-4 py-3">Date</th>
+                                <th class="py-3">Description</th>
+                                <th class="py-3">Category</th>
+                                <th class="py-3">Type</th>
+                                <th class="py-3 text-end">Amount</th>
+                                <th class="px-4 py-3 text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:if="${#lists.isEmpty(transactions)}">
+                                <td colspan="6" class="text-center py-4 text-muted">No transactions found.</td>
+                            </tr>
+                            <tr th:each="tx : ${transactions}">
+                                <td class="px-4 align-middle" th:text="${tx.transactionDate}">2024-01-01</td>
+                                <td class="align-middle" th:text="${tx.description}">Description</td>
+                                <td class="align-middle fw-medium" th:text="${tx.categoryName}">Category</td>
+                                <td class="align-middle">
+                                    <span th:if="${tx.type.name() == 'INCOME'}" class="badge badge-income"><i class="fa-solid fa-arrow-down me-1"></i> Income</span>
+                                    <span th:if="${tx.type.name() == 'EXPENSE'}" class="badge badge-expense"><i class="fa-solid fa-arrow-up me-1"></i> Expense</span>
+                                </td>
+                                <td class="align-middle text-end fw-bold" th:classappend="${tx.type.name() == 'INCOME' ? 'text-success' : 'text-danger'}" 
+                                    th:text="${(tx.type.name() == 'INCOME' ? '+' : '-') + '$' + #numbers.formatDecimal(tx.amount, 1, 2)}">
+                                    $0.00
+                                </td>
+                                <td class="px-4 align-middle text-end">
+                                    <button class="btn btn-sm btn-outline-secondary me-1" th:attr="onclick=|editTransaction('${tx.id}')|"><i class="fa-solid fa-pen"></i></button>
+                                    <button class="btn btn-sm btn-outline-danger" th:attr="onclick=|deleteTransaction('${tx.id}')|"><i class="fa-solid fa-trash"></i></button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Transaction Modal -->
+        <div class="modal fade" id="transactionModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content border-0 shadow">
+                    <div class="modal-header border-bottom-0 pb-0 pt-4 px-4">
+                        <h5 class="modal-title fw-bold" id="modalTitle">Add Transaction</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <form id="transactionForm">
+                            <input type="hidden" id="txId" value="">
+                            
+                            <div class="mb-3">
+                                <label class="form-label fw-medium">Type</label>
+                                <div class="d-flex gap-3">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="type" id="typeExpense" value="EXPENSE" checked onchange="toggleCategories()">
+                                        <label class="form-check-label" for="typeExpense">Expense</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="type" id="typeIncome" value="INCOME" onchange="toggleCategories()">
+                                        <label class="form-check-label" for="typeIncome">Income</label>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="amount" class="form-label fw-medium">Amount</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light">$</span>
+                                    <input type="number" step="0.01" min="0.01" class="form-control" id="amount" required>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="categoryId" class="form-label fw-medium">Category</label>
+                                <select class="form-select" id="categoryId" required>
+                                    <!-- Populated dynamically via JS to split income/expense -->
+                                </select>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="transactionDate" class="form-label fw-medium">Date</label>
+                                <input type="date" class="form-control" id="transactionDate" required>
+                            </div>
+                            
+                            <div class="mb-4">
+                                <label for="description" class="form-label fw-medium">Description (Optional)</label>
+                                <input type="text" class="form-control" id="description">
+                            </div>
+                            
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-primary">Save Transaction</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <th:block th:fragment="scripts">
+        <script th:inline="javascript">
+            const incomeCategories = /*[[${incomeCategories}]]*/ [];
+            const expenseCategories = /*[[${expenseCategories}]]*/ [];
+            const modal = new bootstrap.Modal(document.getElementById('transactionModal'));
+            
+            function toggleCategories() {
+                const isIncome = document.getElementById('typeIncome').checked;
+                const select = document.getElementById('categoryId');
+                select.innerHTML = '<option value="" disabled selected>Select a category</option>';
+                
+                const categories = isIncome ? incomeCategories : expenseCategories;
+                categories.forEach(c => {
+                    select.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+                });
+            }
+            
+            function resetForm() {
+                document.getElementById('transactionForm').reset();
+                document.getElementById('txId').value = '';
+                document.getElementById('modalTitle').textContent = 'Add Transaction';
+                document.getElementById('transactionDate').valueAsDate = new Date();
+                document.getElementById('typeExpense').checked = true;
+                toggleCategories();
+            }
+            
+            async function editTransaction(id) {
+                try {
+                    const tx = await api.get(`/api/transactions/${id}`);
+                    document.getElementById('txId').value = tx.id;
+                    document.getElementById('amount').value = tx.amount;
+                    document.getElementById('transactionDate').value = tx.transactionDate;
+                    document.getElementById('description').value = tx.description || '';
+                    
+                    if (tx.type === 'INCOME') {
+                        document.getElementById('typeIncome').checked = true;
+                    } else {
+                        document.getElementById('typeExpense').checked = true;
+                    }
+                    toggleCategories();
+                    document.getElementById('categoryId').value = tx.categoryId;
+                    
+                    document.getElementById('modalTitle').textContent = 'Edit Transaction';
+                    modal.show();
+                } catch (error) {
+                    showToast('Failed to load transaction details', 'error');
+                }
+            }
+            
+            async function deleteTransaction(id) {
+                if (confirm('Are you sure you want to delete this transaction?')) {
+                    try {
+                        await api.delete(`/api/transactions/${id}`);
+                        window.location.reload();
+                    } catch (error) {
+                        showToast('Failed to delete transaction', 'error');
+                    }
+                }
+            }
+            
+            document.getElementById('transactionForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                
+                const txData = {
+                    amount: parseFloat(document.getElementById('amount').value),
+                    type: document.getElementById('typeIncome').checked ? 'INCOME' : 'EXPENSE',
+                    categoryId: parseInt(document.getElementById('categoryId').value),
+                    transactionDate: document.getElementById('transactionDate').value,
+                    description: document.getElementById('description').value
+                };
+                
+                const id = document.getElementById('txId').value;
+                
+                try {
+                    if (id) {
+                        await api.put(`/api/transactions/${id}`, txData);
+                    } else {
+                        await api.post('/api/transactions', txData);
+                    }
+                    modal.hide();
+                    window.location.reload();
+                } catch (error) {
+                    showToast('Failed to save transaction: ' + error.message, 'error');
+                }
+            });
+            
+            // Initialize categories on load
+            document.addEventListener('DOMContentLoaded', () => {
+                if(document.getElementById('transactionDate')) {
+                    document.getElementById('transactionDate').valueAsDate = new Date();
+                    toggleCategories();
+                }
+            });
+        </script>
+    </th:block>
+</body>
+</html>
